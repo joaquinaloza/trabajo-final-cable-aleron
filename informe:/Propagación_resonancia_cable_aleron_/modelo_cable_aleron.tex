@@ -1,0 +1,527 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-nodecimaldot]{babel}
+\usepackage{lmodern,microtype}
+\usepackage[margin=2.3cm]{geometry}
+
+\usepackage{amsmath,amssymb,bm,booktabs,longtable,array}
+\usepackage{graphicx,tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,patterns,decorations.pathmorphing,babel}
+\usepackage{xcolor,enumitem}
+\usepackage{float}
+
+\definecolor{azul}{HTML}{174C70}
+\definecolor{rojo}{HTML}{A33D32}
+
+\usepackage[colorlinks=true,linkcolor=azul,citecolor=azul,urlcolor=azul]{hyperref}
+\usepackage{bookmark}
+
+\setlength{\emergencystretch}{2em}
+\setlength{\parskip}{4pt}
+\setlength{\parindent}{0pt}
+\setlist{itemsep=3pt,topsep=4pt}
+
+\setlength{\headheight}{14pt}
+\newcommand{\dd}{\mathrm{d}}
+\newcommand{\ii}{\mathrm{i}}
+\newcommand{\vect}[1]{\bm{#1}}
+\newcommand{\nota}[1]{\begin{quote}\small\textbf{Alcance.} #1\end{quote}}
+
+\title{Propagación y resonancia en un cable elástico\\acoplado a un alerón idealizado}
+\author{María Joaquina Loza\\Laboratorio II --- Universidad Nacional de Salta}
+\date{29 de noviembre de 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Se estudia la respuesta dinámica de un alerón rígido acoplado a un cable elástico pretensado con mando bloqueado ante ráfagas periódicas y discretas. Dada la separación de escalas entre la propagación axial ($L/c \simeq 0.99\text{ ms}$) y el período natural ($0.123\text{ s}$), el sistema se reduce a un oscilador amortiguado de un grado de libertad, integrado con Runge--Kutta de cuarto orden (RK4). Para el caso base, se identifica resonancia en $f_p = 8.096\text{ Hz}$ con ganancia $G_T = 9.0195\text{ N/(m/s)}$ (error de 0.0051\% frente a la solución analítica) e intensidad umbral $W_* = 2.2174\text{ m/s}$ para $\Delta T_* = 20\text{ N}$. Se verifican la convergencia temporal, la linealidad y el efecto del amortiguamiento. Ante pulsos aislados, $\tau = 0.10\text{ s}$ genera la mayor fuerza máxima ($1.369\text{ N}$), con un tiempo de relajación energética al 1\% cercano a $0.92\text{ s}$.
+\end{abstract}
+
+\medskip
+\noindent\textbf{Palabras clave:} cable elástico, alerón, resonancia, oscilador amortiguado, Runge--Kutta de cuarto orden.
+
+
+\section{Introducción}
+En los sistemas de control de vuelo accionados por cables, las ráfagas de viento generan momentos sobre los alerones, los cuales se transmiten como variaciones de tensión axial a lo largo del cable. Si la frecuencia de la excitación coincide con una frecuencia propia del conjunto mecánico, el fenómeno de resonancia puede amplificar estas cargas.
+
+En este trabajo se estudia la respuesta dinámica de un alerón rígido acoplado a un cable elástico, determinando qué frecuencias de una ráfaga periódica producen la mayor variación de fuerza axial y qué intensidad alcanza un nivel de respuesta elegido.
+
+
+\section{Modelo físico: cable elástico y alerón}
+
+\subsection{Descripción del sistema}
+La ráfaga produce un momento sobre el alerón. Al girar, el alerón estira el cable; la reacción del cable se opone a ese giro. Se estudian desplazamientos longitudinales, es decir, a lo largo del cable. El modelo axial corresponde a la teoría de ondas en barras elásticas \cite{langtangen,balci}.
+
+%Figura 1
+\begin{figure}[H]\centering
+\begin{tikzpicture}[>=Latex,box/.style={draw=azul,rounded corners,align=center,
+ minimum height=1.15cm,text width=3.1cm,font=\small},node distance=7mm]
+\node[box] (a) {Velocidad de ráfaga\\$w_g(t)$};
+\node[box,right=of a] (b) {Momento de bisagra\\$M_g(t)$};
+\node[box,right=of b] (c) {Giro del alerón\\$\theta(t)$};
+\node[box,below=15mm of c] (d) {Desplazamiento axial\\$u(x,t)$};
+\node[box,left=of d] (e) {Fuerza axial incremental\\$\Delta T(x,t)=EAu_x$};
+\draw[->,thick] (a)--(b);\draw[->,thick] (b)--(c);
+\draw[->,thick] (c)--node[right,font=\small]{$u(L,t)=r\theta$}(d);
+\draw[->,thick] (d)--(e);
+\draw[->,rojo,thick] (e.north) -- ++(0,.7) -|
+ node[pos=.38,below,font=\scriptsize,align=center]{reacción del cable} (c.south west);
+\end{tikzpicture}
+\caption{La acción del cable modifica el movimiento del alerón: hay acoplamiento
+en ambos sentidos. La ráfaga se prescribe y no responde al movimiento.}
+\label{fig:cadena}\end{figure}
+
+Un extremo está inmovilizado por el mando bloqueado. El otro está unido a una palanca de brazo efectivo $r$ solidaria al alerón. El recorrido sobre poleas ideales se despliega en una coordenada recta $x$, entre $0$ y $L$. El mando bloqueado es lo que fija el primer extremo: una polea con eje fijo permite que el cable corra sobre ella.
+
+%Figura 2
+\begin{figure}[H]\centering
+\begin{tikzpicture}[>=Latex,scale=.92]
+\fill[pattern=north east lines] (-.35,-.55) rectangle (0,.55);
+\draw[thick] (0,-.55)--(0,.55);
+\draw[very thick,azul] (0,0)--(8,0);
+\draw[->,thick] (2.8,.3)--(3.8,.3) node[midway,above]{$u(x,t)$};
+\draw[<->] (0,-.8)--(8,-.8) node[midway,fill=white]{$L$};
+\node[below] at (0,-.95) {$x=0$};\node[below] at (8,-.95) {$x=L$};
+\node[above,align=center,font=\small] at (0,.65) {fijo};
+\coordinate (O) at (8,2.3);
+\draw[line width=2pt] (8,0)--(O);
+\fill (O) circle (2pt);\draw (O) circle (.13);
+\draw[fill=azul!10,thick] (8,2.3)--(10.7,2.65)--(10.7,2.1)--cycle;
+\node[above,font=\small] at (9.7,2.8) {alerón rígido, inercia $J$};
+\draw[<->] (7.55,0)--(7.55,2.3) node[midway,left]{$r$};
+\draw[->,rojo,thick] (9.4,2.8) arc[start angle=15,end angle=100,radius=1.25];
+\node[rojo] at (8.8,4) {$M_g(t)$};
+\draw[->] (8.7,2.3) arc[start angle=0,end angle=-28,radius=.7];
+\node at (9,1.85) {$\theta$};
+\draw[->,thick,rojo] (8,0)--(6.8,0) node[midway,below]{$\Delta T_L$};
+\node[align=center,font=\small,text width=4.3cm] at (4.1,1.8)
+ {cable equivalente: $EA$, $\mu$\\amortiguamiento distribuido $d_c$};
+\node[align=left,font=\small] at (10.2,.3)
+ {bisagra con\\$k_\theta$ y $b_\theta$};
+\end{tikzpicture}
+\caption{Esquema incremental, sin escala. El equilibrio pretensado se ha restado. Para giro pequeño, la unión inferior se desplaza $r\theta$ en la dirección axial positiva. El momento resistente del cable es $r\Delta T_L$.}
+\label{fig:mecanico}\end{figure}
+
+
+\subsection{Variables y ecuaciones}
+El desplazamiento axial es $u(x,t)$, en metros, y el giro del alerón es $\theta(t)$, en radianes. El cable tiene longitud $L$, sección $A$, módulo de Young $E$ y masa por longitud $\mu=\rho_s A$. Por elasticidad lineal,
+\begin{equation}
+\Delta T(x,t)=EA\frac{\partial u}{\partial x}.
+\label{eq:fuerza}
+\end{equation}
+$\Delta T$ es el cambio de fuerza axial respecto de una pretensión $T_0$.
+Se reserva $\Delta\sigma=E u_x$ para el esfuerzo en Pa; $\Delta T=A\Delta\sigma$ se expresa en N.
+
+El balance de fuerzas del cable y el de momentos del alerón dan
+\begin{equation}\boxed{\begin{aligned}
+\mu u_{tt}+d_cu_t&=EAu_{xx},&&0<x<L,\\
+u(0,t)&=0,&&\text{mando bloqueado},\\
+u(L,t)&=r\theta(t),&&\text{unión al alerón},\\
+J\ddot\theta+b_\theta\dot\theta+k_\theta\theta
+ +rEAu_x(L,t)&=M_g(t).&&
+\end{aligned}}\label{eq:completo}\end{equation}
+Aquí $J$ es la inercia del alerón, $k_\theta$ la rigidez adicional del mecanismo, $b_\theta$ el rozamiento rotacional y $d_c$ un rozamiento distribuido del cable.
+La fuerza del cable genera el momento resistente $r\Delta T(L,t)$.
+La rigidez del cable ya está incluida en ese término.
+
+Se trabaja alrededor de un equilibrio pretensado, con giros y deformaciones pequeños. El alerón es rígido, el cable es uniforme y permanece en tracción. Las poleas se consideran ideales. Se omiten holguras, movimiento lateral, plasticidad y movimiento del avión. Para un cable trenzado, $EA$ y $\mu$ se ajustan a sus propiedades efectivas observadas.
+
+\subsection{Modelado de la excitación aerodinámica}
+Se prescribe una velocidad vertical $w_g(t)$ y se aproxima su momento por
+\begin{equation}\boxed{M_g(t)=K_g w_g(t).}\label{eq:entrada}\end{equation}
+$K_g$ es una constante de conversión, en N\,s. Una primera estimación es
+\begin{equation}
+K_g=\frac12\rho_a V S_a\ell_a C_{h\alpha},
+\label{eq:kg}
+\end{equation}
+donde $V$ es la velocidad de vuelo, $\rho_a$ la densidad del aire, $S_a$ el área de referencia, $\ell_a$ una cuerda de referencia y $C_{h\alpha}$ la
+derivada del coeficiente de momento de bisagra respecto del ángulo de ataque.
+Esta aproximación supone $\Delta\alpha\simeq w_g/V$ y que el aire responde rápidamente frente al movimiento. Los coeficientes de bisagra dependen de la
+geometría y de la condición de vuelo \cite{re}; su ajuste experimental es necesario para relacionar el cálculo con un alerón observado.
+
+Para estudiar resonancia:
+\begin{equation}
+w_g(t)=W a(t)\sin(2\pi f t),
+\label{eq:periodica}
+\end{equation}
+con $W$ en m/s y $f$ en Hz. La función $a(t)$ enciende la señal suavemente y se especifica en la implementación. Se barre $f$ para localizar el
+máximo de respuesta; se varía $W$ para estudiar su amplitud.
+
+\subsection{Reducción al modelo de un grado de libertad}
+\label{sec:reducido}
+La onda axial tarda $L/c$ en recorrer el cable, con $c=\sqrt{EA/\mu}$. Si ese tiempo es mucho menor que un período de excitación, el estiramiento puede aproximarse como uniforme a lo largo del tramo:
+\begin{equation}
+u(x,t)\simeq\frac{x}{L}\,r\theta(t).
+\label{eq:ansatz}
+\end{equation}
+
+Derivando respecto de $x$, la fuerza axial incremental y su momento resistente resultan
+\begin{equation}
+\Delta T(t)\simeq\frac{EA}{L}\,r\theta(t),\qquad
+r\Delta T(t)\simeq\frac{EAr^2}{L}\theta(t).
+\label{eq:fuerzareducida}
+\end{equation}
+
+Despreciando la inercia del cable y sus pérdidas distribuidas frente a las del alerón, pero conservando la rigidez elástica, el sistema se reduce a un oscilador amortiguado y forzado:
+\begin{equation}\boxed{
+J\ddot\theta+b_\theta\dot\theta+k\theta=K_gw_g(t),\qquad
+k=k_\theta+\frac{EAr^2}{L}.}
+\label{eq:reducido}\end{equation}
+
+Bajo esta formulación solo se integran $\theta(t)$ y $\dot\theta(t)$, obteniendo luego la fuerza axial mediante \eqref{eq:fuerzareducida}.
+
+\subsection{Parámetros del sistema}
+Los parámetros mecánicos y aerodinámicos adoptados para el estudio numérico se encuentran en los Cuadros~\ref{tab:mecanicos} y \ref{tab:aero}. Las constantes $\mu$ y $d_c$ sirven para verificar la validez de la reducción.
+
+%Sus valores requieren ajuste a las cantidades observadas antes de una validación física.
+
+\begingroup\small
+\begin{longtable}{@{}p{1.9cm}p{5.2cm}p{2.3cm}p{3.6cm}@{}}
+\caption{Datos mecánicos propuestos y unidades SI.}\label{tab:mecanicos}\\
+\toprule Símbolo&Significado&Valor&Unidad\\\midrule\endfirsthead
+\toprule Símbolo&Significado&Valor&Unidad\\\midrule\endhead
+$L$&Longitud equivalente&$5$&m\\
+$A$&Sección equivalente&$5\times10^{-6}$&m$^2$\\
+$E$&Módulo elástico tangente&$2\times10^{11}$&Pa\\
+$\rho_s$&Densidad del sólido equivalente&$7800$&kg/m$^3$\\
+$\mu=\rho_s A$&Masa por longitud&$0.039$&kg/m\\
+$EA$&Rigidez axial&$10^6$&N\\
+$T_0$&Pretensión de equilibrio&$150$&N\\
+$d_c$&Amortiguamiento distribuido&$0.02$&N\,s/m$^2$\\
+$r$&Brazo efectivo constante&$0.05$&m\\
+$J$&Inercia del alerón y mecanismo&$0.20$&kg\,m$^2$\\
+$k_\theta$&Rigidez rotacional adicional&$20$&N\,m/rad\\
+$b_\theta$&Amortiguamiento rotacional&$1.0$&N\,m\,s/rad\\
+\bottomrule
+\end{longtable}
+\endgroup
+
+\begin{table}[H]\centering
+\caption{Datos de excitación y umbrales de revisión.}
+\begin{tabular}{@{}p{2.5cm}p{6.7cm}p{3.9cm}@{}}\toprule
+Símbolo&Significado&Valor\\\midrule
+$\rho_a$&Densidad de aire fijada&$1.225$ kg/m$^3$\\
+$V$&Velocidad de vuelo fijada&$50$ m/s\\
+$S_a$&Área aerodinámica de referencia&$0.20$ m$^2$\\
+$\ell_a$&Cuerda aerodinámica de referencia&$0.15$ m\\
+$C_{h\alpha}$&Derivada de momento, orientación elegida&$+0.05$ rad$^{-1}$\\
+$W$&Amplitud de velocidad de ráfaga&$0.1$, $0.5$, $1$ m/s\\
+$f$&Barrido inicial de frecuencia&$0.5$ a $10$ Hz\\
+$\tau$&Duración de pulso aislado&$0.02$, $0.1$, $0.5$ s\\
+$\Delta T_*$&Umbral de fuerza incremental elegido&$20$ N\\
+$\theta_*$&Cota de revisión del giro pequeño&$0.05$ rad\\
+\bottomrule\end{tabular}\label{tab:aero}\end{table}
+
+A partir de estos valores se obtienen las escalas características del sistema:
+\begin{align}
+EA&=10^6\ {\rm N},& EA/L&=2.0\times10^5\ {\rm N/m},\\
+k&=520\ {\rm N\,m/rad},&K_g&=0.0459375\ {\rm N\,s},\\
+c&=5063.70\ {\rm m/s},&L/c&=0.98742\ {\rm ms}.
+\end{align}
+El período natural aproximado es $0.123$ s, dos órdenes de magnitud mayor al tiempo de viaje axial $0.000987$ s. Para $f=8$ Hz, se cumple $2\pi f L/c\simeq0.050$. La contribución equivalente de masa del cable representa apenas el $0.081\%$ de $J$, y la de sus pérdidas es el $0.0083\%$ de $b_\theta$, lo que justifica el uso del modelo reducido \eqref{eq:reducido}.
+
+\section{Metodología numérica}
+\label{sec:implementacion}
+
+\subsection{Formulación de primer orden e integrador RK4}
+
+Para integrar numéricamente la ecuación \eqref{eq:reducido} se define el vector de estado $\vect y=(\theta,\omega)^T$ con $\omega=\dot\theta$, lo que conduce al sistema de primer orden:
+
+\begin{equation}
+\vect F(t,\vect y)=
+\begin{pmatrix}
+\omega\\[1mm]
+\big[K_gw_g(t)-b_\theta\omega-k\theta\big]/J
+\end{pmatrix}
+\label{eq:derivadas}
+\end{equation}
+Las condiciones iniciales son $\theta(0)=0$ y $\omega(0)=0$, medidas respecto del equilibrio pretensado.
+
+La evolución temporal se resuelve mediante el método explícito de Runge--Kutta de cuarto orden (RK4) con paso temporal fijo $h_t$:
+\begin{align}
+\vect K_1&=h_t\vect F(t_n,\vect y_n),\\
+\vect K_2&=h_t\vect F(t_n+h_t/2,\vect y_n+\vect K_1/2),\\
+\vect K_3&=h_t\vect F(t_n+h_t/2,\vect y_n+\vect K_2/2),\\
+\vect K_4&=h_t\vect F(t_n+h_t,\vect y_n+\vect K_3),\\
+\vect y_{n+1}&=\vect y_n+
+(\vect K_1+2\vect K_2+2\vect K_3+\vect K_4)/6.
+\end{align}
+
+evaluando la excitación $w_g(t)$ tanto en los nodos temporales como en los instantes intermedios. En cada paso se registran $t_n$, $w_g(t_n)$, $\theta_n$, $\omega_n$, la fuerza axial incremental $\Delta T_n=(EAr/L) \theta_n$ y la energía mecánica del oscilador $\mathcal E_n =\tfrac12J\omega_n^2+\tfrac12k\theta_n^2$.
+
+\subsection{Construcción de la curva de resonancia y verificación}
+En el ensayo periódico \eqref{eq:periodica}, la señal se enciende suavemente mediante la rampa
+\begin{equation}
+a(t)=\begin{cases}
+\frac{1}{2}[1-\cos(\pi t/t_r)], & 0\leq t<t_r,\\
+1, & t\geq t_r,
+\end{cases}
+\qquad t_r=\frac{3}{f}.
+\end{equation}
+Tras validar el integrador con el caso estático (momento constante $M_0$, donde $\theta\to M_0/k$ y $\omega\to 0$), se realiza un barrido en frecuencia entre $0.5$ y $10\text{ Hz}$ (paso inicial de $0.1\text{ Hz}$, refinado luego a $0.005\text{ Hz}$ y $0.001\text{ Hz}$ en torno al pico). Para garantizar el régimen estacionario, se descarta el transitorio hasta $t_d = t_r + 7\tau_A$, con $\tau_A = 2J/b_\theta$, y se integran al menos diez períodos completos adicionales ($t_f = t_d + 10/f$), verificando que la variación de amplitud entre ciclos consecutivos sea inferior al 0.1\%.
+
+En la ventana estacionaria, se evalúan la amplitud de fuerza axial, la ganancia normalizada y la intensidad umbral asociada a  $\Delta T_* = 20\text{N}$:
+
+\begin{equation}
+A_T(f)=\frac{\max(\Delta T)-\min(\Delta T)}{2},\qquad
+G_T(f)=\frac{A_T(f)}{W},\qquad
+W_*(f)=\frac{\Delta T_*}{G_T(f)}.
+\label{eq:umbralprincipal}
+\end{equation}
+
+La convergencia numérica se estudia comparando los pasos $h_t = 0.001$, $0.0005$ y $0.00025\text{ s}$. También se evalúa la linealidad del modelo variando $W\in\{0.1, 0.5, 1\}\text{ m/s}$ y la sensibilidad al amortiguamiento para $b_\theta\in\{0.5, 1,2\}\text{ N\,m\,s/rad}$. Como referencia exacta en régimen estacionario se utiliza la solución analítica del oscilador forzado:
+\begin{equation}
+A_\theta(f)=\frac{|K_g|W}
+{\sqrt{[k-J(2\pi f)^2]^2+[b_\theta(2\pi f)]^2}},\qquad
+A_{T,\mathrm{ref}}(f)=\frac{EAr}{L}A_\theta(f).
+\label{eq:amplitudreducida}
+\end{equation}
+
+\subsection{Ensayo de pulso aislado y relajación energética}
+Para estudiar la respuesta ante ráfagas discretas \cite{wang}, se reemplaza la excitación periódica por un pulso de duración $\tau$:
+\begin{equation}
+w_g(t)=\begin{cases}
+\dfrac W2[1-\cos(2\pi t/\tau)],&0\leq t\leq\tau,\\
+0,&t>\tau.
+\end{cases}
+\label{eq:pulso}
+\end{equation}
+con $W=1\text{ m/s}$, $\tau\in\{0.02,0.1,0.5\}\text{ s}$ y paso inicial $h_t = 0.00025\text{ s}$. En cada caso se determina la fuerza axial máxima y el tiempo de relajación medido desde $t=\tau$ hasta que la energía mecánica decae al 1\% de $\mathcal E(\tau)$, verificando el balance energético:
+\begin{equation}
+\frac{\dd\mathcal E}{\dd t}=K_g w_g\omega-b_\theta\omega^2.
+\end{equation}
+
+En todos los ensayos se comprueba el cumplimiento de las hipótesis del modelo: $|\theta|<0.05\text{ rad}$, deformación $|r\theta/L|<10^{-3}$, $W/V<0.1$, tracción positiva ($T_0+\Delta T>0$) y frecuencia reducida $k_g=\pi f\ell_a/V\le 0.1$.
+La implementación computacional se organizó de manera modular en Python: \texttt{parametros.py} define las constantes físicas y magnitudes derivadas; \texttt{modelo.py} contiene las señales de excitación, el sistema de primer orden \eqref{eq:derivadas} y la referencia analítica \eqref{eq:amplitudreducida}; \texttt{solver.py} implementa el integrador RK4, el barrido de resonancia, el ensayo de pulso y el control de hipótesis; \texttt{graficas.py} genera las figuras; y \texttt{main.py} ejecuta secuencialmente todos los ensayos.
+
+
+\section{Resultados y discusión}
+\subsection{Validación estática y convergencia numérica}
+En el ensayo estático con momento constante $M_0 = 1.0 \text{ N $\cdot$ m}$ ($h_t = 0.001 \text{ s}$, $t_f = 5.0\text{ s}$), el ángulo numérico converge a $\theta = 0.00192308 \text{ rad}$, coincidiendo con el valor teórico $M_0/k = 0.00192308 \text{ rad}$ con un error relativo de $3.70 \times 10^{-6}$, mientras que la velocidad angular $\omega$ decae a $\omega = -6.38\times 10^{-8}\text{ rad/s}$. Esto confirma la correcta implementación del integrador RK4 y del balance de rigidez equivalente.
+
+El régimen periódico tiene una diferencia máxima de amplitud entre ciclos consecutivos en la ventana estacionaria de 0.0282\% (muy por debajo del umbral de 0.1\%), por lo que desaparece el régimen transitorio (puede visualizarse en la parte izquierda de la Fig. 3). Como la curva de resonancia $G_T(f)$ y la fórmula analítica de resonancia describen sólamente la amplitud del régimen estacionario conviene esperar $7T_A$ (porque el transitorio decae exponencialmente $e^{-t/T_A}$), así queda menos de un 0.1\% del transitorio original. Con esto se confirma que $t_d = t_r + 7\tau_A$ elimina eficazmente el transitorio.
+
+El estudio de refinamiento temporal en la frecuencia del pico ($f_p = 8.096\text{ Hz}$, Cuadro~\ref{tab:convergencia}) muestra que $h_t = 0.001\text{ s}$ ya reproduce la ganancia analítica ($9.0199\text{ N/(m/s)}$) con un error de 0.00512\%, el cual baja a 0.00378\% al reducir el paso a $h_t = 0.00025\text{ s}$.
+
+\begin{table}[H]\centering\small
+\caption{Convergencia de la ganancia $G_T$ en resonancia ($f_p = 8.096\text{ Hz}$, $W = 0.1\text{ m/s}$) al refinar el paso temporal $h_t$.}
+\label{tab:convergencia}
+\begin{tabular}{@{}ccc@{}}
+\toprule
+Paso temporal $h_t$ [s] & $G_T$ numérico [N/(m/s)] & Error relativo vs. analítico [\%] \\
+\midrule
+$0.00100$ & $9.019470$ & $0.00512$ \\
+$0.00050$ & $9.019469$ & $0.00513$ \\
+$0.00025$ & $9.019590$ & $0.00378$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Estos resultados marcan estabilidad, con un error de apenas $0.005\%$ frente al analítico. Que el error se quede "estancado" se debe al muestreo de máximos y mínimos.
+
+\subsection{Curva de resonancia e intensidad umbral}
+La evolución temporal en resonancia se muestra en la Figura~\ref{fig:trayectoria}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\linewidth]{trayectoria_temporal.png}
+\caption{Evolución temporal de la velocidad de ráfaga $w_g(t)$ y de la fuerza axial incremental $\Delta T(t)$ en resonancia ($f=8.096\text{ Hz}$, $W=0.1\text{ m/s}$). Las líneas verticales indican el fin de la rampa ($t_r=0.37\text{ s}$) y el inicio de la ventana estacionaria ($t_d=3.17\text{ s}$).}
+\label{fig:trayectoria}
+\end{figure}
+
+El barrido en frecuencia entre $0.5$ y $10\text{ Hz}$ (Figura~\ref{fig:resonancia}) muestra una concordancia entre los puntos integrados con RK4 y la referencia analítica \eqref{eq:amplitudreducida}. Luego del refinamiento alrededor del máximo con paso $0.001\text{ Hz}$, se obtiene el pico de resonancia en $f_p = 8.096\text{ Hz}$ con $G_T = 9.0195\text{ N/(m/s)}$ (error relativo de 0.0051\% frente al valor exacto).
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.86\linewidth]{curva_resonancia.png}
+\caption{Curva de ganancia de fuerza axial $G_T(f)$ obtenida numéricamente con RK4 ($W = 0.1\text{ m/s}$, $h_t = 0.001\text{ s}$) en comparación con la solución analítica del oscilador reducido.}
+\label{fig:resonancia}
+\end{figure}
+
+La Figura~\ref{fig:umbral} presenta la intensidad de ráfaga $W_*(f)$ requerida para alcanzar el nivel incremental $\Delta T_* = 20N$. A frecuencias bajas ($f \lesssim 2\text{ Hz}$), se necesitan velocidades de ráfaga superiores a $21 m/s$: físicamente, el alerón so tendría grandes cambios y el cable casi no sufriría tirones. Las curvas representan solo una extrapolación matemática del modelo lineal: esto se debe a que no se verifican las hipótesis físicas dadas.
+Pasando esto a la gráfica de intensidad umbral se observa cómo, cerca de la resonancia, la amplificación reduce el umbral hasta un mínimo de $W_*(8.096Hz)=2.2174m/s$.
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.86\linewidth]{intensidad_umbral.png}
+\caption{Intensidad de ráfaga $W_*(f)$ necesaria para alcanzar una variación de fuerza axial $\Delta T_* = 20\text{ N}$.}
+\label{fig:umbral}
+\end{figure}
+
+\subsection{Linealidad y sensibilidad al amortiguamiento}
+Al variar la amplitud de la ráfaga en $f_p$ para $W \in \{0.1, 0.5, 1.0\}m/s$ (Cuadro~\ref{tab:linealidad}), la amplitud de fuerza axial $A_T$ aumenta de forma estrictamente proporcional, mientras que la ganancia permanece constante en $G_T = 9.01947\text{ N/(m/s)}$, confirmando la linealidad del modelo.
+
+\begin{table}[H]\centering\small
+\caption{Verificación de linealidad en resonancia ($f_p = 8.096\text{ Hz}$, $h_t = 0.001\text{ s}$) al variar la intensidad $W$.}
+\label{tab:linealidad}
+\begin{tabular}{@{}ccccc@{}}
+\toprule
+$W$ [m/s] & $A_T$ [N] & $G_T$ [N/(m/s)] & $\max|\theta|$ [rad] & Criterios de validez \\
+\midrule
+$0.1$ & $0.9019$ & $9.01947$ & $0.00009$ & Cumple \\
+$0.5$ & $4.5097$ & $9.01947$ & $0.00045$ & Cumple \\
+$1.0$ & $9.0195$ & $9.01947$ & $0.00090$ & Cumple \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+El efecto del amortiguamiento rotacional $b_\theta$ se muestra en la Figura~\ref{fig:amortiguamiento}, y el Cuadro~\ref{tab:amortiguamiento}. Reducir $b_\theta$ a la mitad prácticamente duplica la ganancia máxima, estrecha el pico y reduce la intensidad umbral hasta $1.1114 m/s$. Por otro lado, duplicar $b_\theta$ "ensancha" la banda de respuesta, desplazando por poco la frecuencia del máximo hacia valores menores ($8.00Hz$), en acuerdo con $\Omega_p = \omega_0\sqrt{1-2\zeta^2}$.
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.86\linewidth]{efecto_amortiguamiento.png}
+\caption{Comparación de la curva de resonancia $G_T(f)$ para distintos valores de amortiguamiento rotacional $b_\theta$.}
+\label{fig:amortiguamiento}
+\end{figure}
+
+\begin{table}[H]\centering\small
+\caption{Efecto del amortiguamiento rotacional $b_\theta$ sobre el pico de resonancia (barrido grueso, paso $0.1\text{ Hz}$).}
+\label{tab:amortiguamiento}
+\begin{tabular}{@{}cccc@{}}
+\toprule
+$b_\theta$ [N\,m\,s/rad] & $f_p$ [Hz] & $G_{T,\text{pico}}$ [N/(m/s)] & $W_*$ [m/s] \\
+\midrule
+$0.5$ & $8.10$ & $17.9954$ & $1.1114$ \\
+$1.0$ & $8.10$ & $9.0188$ & $2.2176$ \\
+$2.0$ & $8.00$ & $4.5211$ & $4.4237$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Ensayo de pulso aislado y verificación de hipótesis}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\linewidth]{pulso_relajacion.png}
+\caption{Respuesta temporal de la fuerza axial incremental $\Delta T(t)$ (arriba) y decaimiento de la energía mecánica $\mathcal{E}(t)$ en escala logarítmica (abajo) ante pulsos aislados de amplitud $W=1.0\text{ m/s}$ y duraciones $\tau\in\{0.02, 0.1, 0.5\}\text{ s}$.}
+\label{fig:pulsos}
+\end{figure}
+
+Los resultados del ensayo con pulso discreto \eqref{eq:pulso} para $W = 1.0 m/s$ y $h_t = 0.00025s$ de la Figura~\ref{fig:pulsos} y el Cuadro~\ref{tab:pulsos} muestran que el pulso de duración intermedia ($\tau = 0.10s$) produce la mayor fuerza axial máxima ($1.3690N$), superando al suave $\tau = 0.02s$ (que concluye antes de transferir suficiente impulso al alerón) y $\tau = 0.50\text{ s})$ (demasiado rápido). Esto es porque $\tau = 0.10s$ es la escala temporal más próxima al período natural del oscilador ($T_0 \simeq 0.123\text{ s}$).
+
+\begin{table}[H]\centering\small
+\caption{Fuerza axial máxima y tiempo de relajación al 1\% de $\mathcal E(\tau)$ ante un pulso aislado ($W = 1.0\text{ m/s}$, $h_t = 0.00025\text{ s}$).}
+\label{tab:pulsos}
+\begin{tabular}{@{}cccc@{}}
+\toprule
+Duración $\tau$ [s] & $\max|\Delta T|$ [N] & Tiempo de relajación $t_{1\%}$ [s] & Criterios de validez \\
+\midrule
+$0.02$ & $0.4110$ & $0.9227$ & Cumple \\
+$0.10$ & $1.3690$ & $0.9217$ & Cumple \\
+$0.50$ & $0.9270$ & $0.9160$ & Cumple \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+El refinamiento temporal para el pulso más corto ($\tau = 0.02s$ con $h_t = 0.000125s$) arroja exactamente los mismos valores hasta el cuarto decimal ($\max|\Delta T| = 0.4110\text{ N}$ y $t_{1\%} = 0.9227\text{ s}$), confirmando convergencia. El tiempo de relajación al 1\% de la energía es independiente de $\tau$ ($\simeq 0.92s$), coincidiendo con el decaimiento exponencial libre por el conjunto: $(J/b_\theta)\ln(100) \simeq 0.921\text{ s}$ (la cual era la estimación teórica del decaimiento envolvente).
+Asimismo, las diferencias entre los tres pulsos se deben al estado $(\theta(\tau), \omega(\tau))$ en el que cada pulso dejará el oscilador.
+
+Para todos los ensayos periódicos, los giros permanecieron por debajo de $9 \times 10^{-4} \text{ rad}$ ($\ll 0.05\text{ rad}$), la deformación axial máxima resultó muy inferior a $10^{-3}$, la relación $W/V \le 0.02 < 0.1$, la frecuencia reducida $k_g \le 0.0943 \le 0.1$ y la tensión total del cable se mantuvo siempre en tracción ($\min(T_0+\Delta T) \ge 140.98\text{ N} > 0$).
+
+También se verifica el balance energético del oscilador integrando numéricamente el trabajo de la ráfaga $W_{\text{ext}} = \int K_g w_g \omega\,\dd t$ y la energía disipada por amortiguamiento $E_{\text{dis}} = \int b_\theta \omega^2\,\dd t$. En los tres casos, la variación neta de energía $\Delta\mathcal E$ coincidió con $W_{\text{ext}} - E_{\text{dis}}$ con una discrepancia relativa inferior a $10^{-4}\%$ (por ejemplo, para $\tau = 0.10\text{ s}$ se obtuvo $W_{\text{ext}} = 5.048\times 10^{-6}\text{ J}$ y $E_{\text{dis}} = 5.046\times 10^{-6}\text{ J}$). También se comprueba que la energía mecánica decrece monótonamente como en la Figura~\ref{fig:pulsos}.
+
+Respecto de las limitaciones del modelo, la reducción a un grado de libertad no permite capturar modos elásticos superiores, y el modelo aerodinámico cuasiestacionario pierde validez cuando la frecuencia reducida supera $k_g \simeq 0.1$ ($f > 10.6\text{ Hz}$)\cite{wei}. Los parámetros empleados corresponden a un caso nominal, se requeriría calibración experimental para predecir el comportamiento de un alerón real.
+
+
+\section{Conclusiones}
+Se modeló y simuló numéricamente la dinámica de un alerón rígido acoplado a un cable elástico pre-tensado, por su reducción a un oscilador amortiguado de un grado de libertad, obteniendo:
+
+La implementación numérica resultó satisfactoria en el límite estático (error relativo de $3.70 \times 10^{-6}$) y en el régimen periódico estacionario, reproduciendo la solución analítica con un error de 0.0051\% en el pico de resonancia usando $h_t = 0.001\text{ s}$. Como se señaló en el apartado de resultados, el error queda estancado y no disminuye de forma regular. Esto no se debe a un fallo de implementación de RK4, sino al muestreo de máximos y mínimos, y al residuo del transitorio, sirviendo solo como una comprobación práctica. Aunque es diminuto el residuo del transitorio, el mismo error de RK4 ya es lo suficientemente pequeño para ahogarse en estos dos ruidos adicionales.
+
+Para ráfagas discretas de igual amplitud y para un pulso aislado, la mayor carga ocurre cuando $\tau$ se aproxima al \textbf{período natural del sistema} ($\tau = 0.10\text{ s}$, $\max|\Delta T| = 1.3690\text{ N}$), mientras que la disipación al 1\% de la energía depende únicamente de las propiedades del oscilador ($t_{1\%} \simeq 0.92\text{ s}$).
+
+Para los parámetros de referencia, la mayor variación de fuerza axial ocurre en torno a $f_p = 8.096\text{ Hz}$ con una ganancia $G_T = 9.0195\text{ N/(m/s)}$. Basta con una ráfaga periódica de amplitud $W_* = 2.2174 m/s$ para alcanzar el umbral de los $20N$, contrario a los a más de $21 m/s$ necesario cuando la frecuencia es baja.
+
+Por ello, las hipótesis físicas (tracción positiva y régimen aerodinámico cuasiestacionario) no se verifican para todas las frecuencias/intensidades analizadas debido a que la condición inicial incluye que la ráfaga de viento sea baja comparada a la velocidad del avión. Esto es $\frac{W}{V} < 0.1$. Si el avión va a $5 m/s$, entonces en este caso debería cumplirse que $V_{ráfaga} = 5m/s$. En las simulaciones esta condición se cumple, pero a frecuencias bajas da vientos de $21 m/s$ o más. Allí, la ráfaga ya no es pequeña y el modelo físico se rompe, limitándose a ilustrar el restultado lo fuerte que es la amplificación en la resonancia.
+
+Finalmente, existe una \textbf{relación lineal} entre la intensidad $W$ y la amplitud de fuerza, lo que se traduce a que el sistema muestra un comportamiento lineal. Esto causa que la ganancia se mantenga estable. Al mismo tiempo, el amortiguamiento rotacional $b_\theta$ es el parámetro que controla la fuerza de la resonancia como se muestra gráficamente, y se relaciona a la mitad a la ganancia máxima. En el análisis de los pulsos aislados para los casos de $0.02, 0.1$ y $0.5$, se muestra que el tiempo de relajación para todos es aproximadamente de $0.922s$, debido a que la pérdida de energía depende solo del peso ($J$) y del amortiguamiento.
+
+\paragraph{Disponibilidad de código y datos.} El código fuente en Python, el archivo fuente en \LaTeX{} y las figuras del informe se encuentran disponibles en \url{https://github.com/joaquinaloza/trabajo-final-cable-aleron} (commit \texttt{3636886}). Para reproducir los resultados y las figuras se requiere Python~3 con las bibliotecas \texttt{numpy} y \texttt{matplotlib}, ejecutando \texttt{python3 main.py} desde la carpeta \texttt{codigo/}.
+
+
+\clearpage
+\appendix
+\section{Cálculos Auxiliares}
+
+\subsection{Balance del sistema distribuido}
+Sobre un segmento de longitud $\dd x$,
+\[
+\mu\dd x\,u_{tt}=\Delta T(x+\dd x)-\Delta T(x)-d_c\dd x\,u_t.
+\]
+Usando $\Delta T=EAu_x$ se obtiene
+\begin{equation}
+\mu u_{tt}+d_cu_t=EAu_{xx}.\label{eq:pde}
+\end{equation}
+El amortiguamiento $d_c$ representa pérdidas respecto de un entorno fijo.
+Una ley de viscoelasticidad interna requeriría otro término constitutivo.
+La pretensión $T_0$ se resta al formular el equilibrio y se recupera al
+calcular la tracción total.
+
+La energía incremental del conjunto es
+\begin{equation}
+\mathcal E=\frac12\int_0^L(\mu u_t^2+EAu_x^2)\dd x
+ +\frac12J\dot\theta^2+\frac12k_\theta\theta^2.
+\end{equation}
+Al multiplicar la EDP por $u_t$, integrar por partes y sumar el balance
+rotacional, el trabajo intercambiado en la unión se cancela:
+\begin{equation}
+\frac{\dd\mathcal E}{\dd t}=M_g\dot\theta
+-b_\theta\dot\theta^2-\int_0^L d_cu_t^2\dd x.
+\label{eq:energia}
+\end{equation}
+
+\subsection{Contribución de la masa y las pérdidas del cable}
+Si se conserva la forma aproximada $u=rx\theta/L$ pero se incluyen
+su energía cinética y su disipación, se obtiene
+\begin{equation}
+J_e\ddot\theta+b_e\dot\theta+k\theta=K_gw_g(t),\qquad
+J_e=J+\frac{\mu Lr^2}{3},\quad
+b_e=b_\theta+\frac{d_cLr^2}{3}.
+\end{equation}
+El factor $1/3$ surge de $\int_0^L(x/L)^2\dd x=L/3$.
+Con los parámetros propuestos, las correcciones son
+$\mu Lr^2/3=0.0001625$ kg\,m$^2$ y
+$d_cLr^2/3=0.00008333$ N\,m\,s/rad.
+
+\subsection{Frecuencia natural y máximo del oscilador}
+Para el modelo principal,
+\[
+\omega_0=\sqrt{k/J},\quad f_0=\omega_0/(2\pi),\quad
+\zeta=b_\theta/(2\sqrt{kJ}).
+\]
+Derivando el denominador de \eqref{eq:amplitudreducida} respecto de $\Omega$
+se obtiene $\Omega_p=\omega_0\sqrt{1-2\zeta^2}$ cuando
+$\zeta<1/\sqrt2$. Con pérdidas, la frecuencia del máximo de amplitud
+se desplaza respecto de la natural. Con los datos base,
+$f_0=8.11534$ Hz, $\zeta=0.04903$ y $f_p=8.09581$ Hz.
+
+\clearpage
+
+\begin{thebibliography}{9}
+\bibitem{langtangen} H. P. Langtangen.
+\emph{Finite difference methods for wave motion}. Notas, 12 de diciembre de
+2013. Secciones 7.8, 10 y 19.3 (amortiguamiento, análisis numérico y onda axial).
+\url{https://hplgit.github.io/INF5620/doc/pub/main_wave.pdf}.
+
+\bibitem{balci} M. N. Balci (2021).
+\emph{Stress Distribution in an Elastic Rod Subjected to Initial Tip Displacement}.
+European Journal of Science and Technology, 28, 1348--1355.
+\href{https://doi.org/10.31590/ejosat.1015624}{doi:10.31590/ejosat.1015624}.
+Texto abierto: \url{https://dergipark.org.tr/en/download/article-file/2050136}.
+
+\bibitem{re} R. J. Re (1974).
+\emph{Stability and control characteristics: Including aileron hinge moments
+of a model of a supercritical-wing research airplane}.
+NASA TM X-2929. Registro y texto completo:
+\url{https://ntrs.nasa.gov/citations/19830002754}.
+
+\bibitem{wei} N. J. Wei y otros (2018).
+\emph{Insights into the Periodic Gust Response of Airfoils}.
+Prepublicación arXiv:1811.10485; publicación asociada:
+\href{https://doi.org/10.1017/jfm.2019.537}{doi:10.1017/jfm.2019.537}.
+\url{https://arxiv.org/abs/1811.10485}.
+
+\bibitem{wang} Y. Wang, A. Da Ronch y M. Ghandchi Tehrani (2018).
+\emph{Adaptive Feedforward Control for Gust-Induced Aeroelastic Vibrations}.
+Aerospace, 5(3), 86. Sección 3: modelos de ráfagas.
+\href{https://doi.org/10.3390/aerospace5030086}{doi:10.3390/aerospace5030086}.
+\end{thebibliography}
+\end{document}
