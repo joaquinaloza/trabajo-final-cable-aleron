@@ -78,6 +78,10 @@ def main():
         c = r_p["criterios"]
         print(f"    tau = {tau:.2f} s -> max|Delta T| = {r_p['max_dT']:.4f} N | "
               f"t_relaj(1%) = {r_p['t_relajacion']:.4f} s | cumple A.1 = {c['cumple']}")
+        print(f"  -> Balance E: W_ext={r_p['trabajo_ext']:.3e} J | "
+            f"E_dis={r_p['energia_dis']:.3e} J | "
+            f"err={r_p['err_energia_rel']:.4f}% | "
+            f"decrece(t>tau)={r_p['energia_decrece']}")
 
     #VERIFICACION DE REFINAMIENTO PARA EL PULSO MAS CORTO
     r_p_ref = simular_pulso(tau=0.02, W=1.0, params=p, h_t=0.000125)

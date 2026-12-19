@@ -200,13 +200,27 @@ def simular_pulso(tau, W, params, h_t=0.00025):
     max_dT = float(np.max(np.abs(res["dT"])))
     criterios = verificar_criterios(res, W, params, f=None)
 
+    #balance de energia!!! (por REGLA DEL TRAPECIO)
+    p_ext = params["K_g"] * res["w_g"] * res["omega"]
+    p_dis = params["b_theta"] * res["omega"]**2
+    trabajo_ext = 0.5 * h_t * np.sum(p_ext[:-1] + p_ext[1:])
+    energia_dis = 0.5 * h_t * np.sum(p_dis[:-1] + p_dis[1:])
+    delta_E = res["E"][-1] - res["E"][0]
+    err_energia = abs(delta_E - (trabajo_ext - energia_dis))
+    err_energia_rel = err_energia / max(trabajo_ext, 1e-15) * 100.0
+    energia_decrece = bool(np.all(np.diff(res["E"][res["t"] > tau]) <= 1e-15))
+
     return {
         "tau": tau,
         "max_dT": max_dT,
         "E_tau": float(E_tau),
         "t_relajacion": t_relaj,
         "criterios": criterios,
-        "trayectoria": res}
+        "trayectoria": res,
+        "trabajo_ext": trabajo_ext,
+        "energia_dis": energia_dis,
+        "err_energia_rel": err_energia_rel,
+        "energia_decrece": energia_decrece}
 
 
 

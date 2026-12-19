@@ -20,7 +20,8 @@ def intensidad_umbral(barrido_grueso, f_pico, W_asterisco_pico, params):
     ax.plot(barrido_grueso["f"], barrido_grueso["W_asterisco"], "o", color="#A33D32", ms=3.5, label="RK4 numerico")
     ax.axvline(f_pico, color="#555555", ls="--", lw=1.0,
                label=rf"Mínimo: $W_*({f_pico:.3f}\,\mathrm{{Hz}})={W_asterisco_pico:.3f}$ m/s")
-
+    ax.axhline(0.1 * params["V"], color="#2E7D32", ls=":", lw=1.3,
+               label=r"Límite hipótesis $W/V = 0.1$ ($5.0$ m/s)")
     ax.set_xlabel(r"Frecuencia $f$ [Hz]")
     ax.set_ylabel(r"Intensidad umbral $W_*$ [m/s]")
     ax.set_xlim(0.5, 10.0)
